@@ -1,0 +1,48 @@
+rules_version = '2';
+
+// Regras do banco de avaliações do Parmegiana.
+// - Qualquer pessoa pode LER as avaliações (a lista é pública).
+// - Qualquer pessoa pode CRIAR uma avaliação válida (sem login).
+// - Ninguém pode editar ou apagar pelo app (só o dono, no console do Firebase).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /avaliacoes/{avaliacao} {
+      allow read: if true;
+      allow create: if avaliacaoValida(request.resource.data);
+      allow update, delete: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
+function notaValida(valor) {
+  return valor is int && valor >= 1 && valor <= 5;
+}
+
+function textoValido(valor, maximo) {
+  return valor is string && valor.size() <= maximo;
+}
+
+function avaliacaoValida(d) {
+  return d.keys().hasOnly([
+      'placeId', 'restauranteNome', 'endereco', 'lat', 'lng',
+      'avaliador', 'sabor', 'tamanho', 'preco', 'media', 'comentario'
+    ])
+    && d.keys().hasAll([
+      'placeId', 'restauranteNome', 'endereco',
+      'avaliador', 'sabor', 'tamanho', 'preco', 'media', 'comentario'
+    ])
+    && textoValido(d.placeId, 300) && d.placeId.size() > 0
+    && textoValido(d.restauranteNome, 200) && d.restauranteNome.size() > 0
+    && textoValido(d.endereco, 400)
+    && textoValido(d.avaliador, 60) && d.avaliador.size() > 0
+    && notaValida(d.sabor) && notaValida(d.tamanho) && notaValida(d.preco)
+    && d.media is number
+    && d.media >= (d.sabor + d.tamanho + d.preco) / 3.0 - 0.01
+    && d.media <= (d.sabor + d.tamanho + d.preco) / 3.0 + 0.01
+    && textoValido(d.comentario, 1000)
+    && (!('lat' in d) || (d.lat is number && d.lat >= -90 && d.lat <= 90))
+    && (!('lng' in d) || (d.lng is number && d.lng >= -180 && d.lng <= 180));
+}

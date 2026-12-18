@@ -1,0 +1,158 @@
+/* Parmegiana — mesma família visual do Rodízio: verde escuro, âmbar, fundo creme. */
+* { box-sizing: border-box; }
+:root {
+  --verde: #173D32;
+  --texto: #17231F;
+  --ambar: #E7A64B;
+  --tomate: #B3402A;
+  --fundo: #F7F5EF;
+  --cartao: #FFFFFF;
+  --muted: #737B75;
+  --borda: #E7E8E2;
+  --positivo: #287A55;
+}
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  background: var(--fundo);
+  color: var(--texto);
+  line-height: 1.5;
+  overflow-x: hidden;
+}
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+button { font: inherit; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--ambar); outline-offset: 2px;
+}
+
+/* Cabeçalho */
+.topo { background: var(--fundo); border-bottom: 1px solid var(--borda); position: sticky; top: 0; z-index: 20; }
+.topo-inner {
+  max-width: 860px; margin: 0 auto; padding: 0 16px;
+  min-height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.marca { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--texto); }
+.logo { width: 44px; height: 44px; border-radius: 10px; background: var(--cartao); }
+.marca-texto { display: flex; flex-direction: column; line-height: 1.15; }
+.marca-nome { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.01em; color: var(--verde); }
+.marca-sub { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+.btn-compartilhar {
+  min-height: 44px; padding: 9px 16px; border-radius: 999px; font-weight: 700; cursor: pointer;
+  border: 1px solid var(--verde); background: var(--verde); color: #fff;
+}
+
+.container { max-width: 860px; margin: 0 auto; padding: 16px; }
+.aviso {
+  background: #fdf3e0; border: 1px solid var(--ambar); color: #6b4a12;
+  padding: 12px 14px; border-radius: 12px; font-weight: 600;
+}
+.erro { background: #fdecea; color: #7a1f1a; border: 1px solid #f0b4ae; padding: 12px 14px; border-radius: 12px; }
+.legenda { font-size: 0.88rem; color: var(--muted); }
+.cartao {
+  background: var(--cartao); border: 1px solid var(--borda); border-radius: 18px;
+  padding: 18px; margin-bottom: 22px;
+}
+.cartao h1 { margin: 0 0 4px; font-size: 1.35rem; color: var(--verde); }
+.rotulo { display: block; font-weight: 700; margin: 16px 0 6px; }
+input[type="text"], textarea, select {
+  width: 100%; padding: 11px 12px; font: inherit;
+  border: 1px solid var(--borda); border-radius: 12px; background: var(--cartao); color: var(--texto);
+}
+textarea { resize: vertical; }
+.busca-maps { min-height: 48px; }
+.busca-maps gmp-place-autocomplete { width: 100%; }
+.busca-desativada {
+  width: 100%; min-height: 48px; padding: 11px 12px; font: inherit;
+  border: 1px dashed var(--borda); border-radius: 12px; background: var(--fundo); color: var(--muted);
+}
+.selecionado {
+  display: flex; justify-content: space-between; gap: 12px; align-items: flex-start;
+  background: var(--fundo); border: 1px solid var(--borda); border-radius: 12px; padding: 12px 14px; margin-top: 10px;
+}
+.selecionado p { margin: 2px 0 0; }
+
+/* Quesitos e estrelas */
+.quesito {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 0; border-bottom: 1px solid var(--borda);
+}
+.quesito-nome { font-weight: 700; }
+.quesito-ajuda { display: block; font-size: 0.8rem; color: var(--muted); font-weight: 500; }
+.estrelas-botoes { display: flex; gap: 2px; }
+.estrela-btn {
+  min-width: 44px; min-height: 44px; border: none; background: none; cursor: pointer;
+  font-size: 1.7rem; line-height: 1; color: #D8DAD2; padding: 0;
+}
+.estrela-btn.acesa { color: var(--ambar); }
+.media-previa {
+  display: flex; align-items: center; gap: 10px; margin: 16px 0 4px;
+  background: var(--verde); color: #fff; border-radius: 12px; padding: 12px 14px; font-weight: 600;
+}
+.media-previa strong { font-size: 1.5rem; }
+.estrelas { color: var(--ambar); letter-spacing: 2px; }
+.msg-form { font-weight: 600; min-height: 1.2em; }
+.msg-form.ok { color: var(--positivo); }
+.msg-form.erro-msg { color: var(--tomate); }
+.btn-primario {
+  width: 100%; min-height: 50px; padding: 12px 20px; border-radius: 12px; font-weight: 700; cursor: pointer;
+  border: 1px solid var(--tomate); background: var(--tomate); color: #fff; font-size: 1rem;
+}
+.btn-primario:disabled { opacity: 0.6; cursor: wait; }
+.btn-secundario {
+  min-height: 40px; padding: 8px 14px; border-radius: 999px; font-weight: 600; cursor: pointer;
+  border: 1px solid var(--borda); background: var(--cartao); color: var(--verde); white-space: nowrap;
+}
+
+/* Lista de avaliados */
+.lista-cabecalho { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lista-cabecalho h2 { margin: 0; font-size: 1.25rem; color: var(--verde); }
+.lista-controles { display: flex; flex-direction: column; gap: 10px; margin: 10px 0 14px; }
+.busca { position: relative; display: block; }
+.busca .lupa { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.busca input {
+  width: 100%; height: 46px; padding: 10px 14px 10px 44px; font: inherit; font-size: 1rem;
+  border: 1px solid var(--borda); border-radius: 14px; background: var(--cartao); color: var(--texto);
+}
+.ordenar { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.92rem; }
+.ordenar select { width: auto; flex: 1; }
+.lista { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.restaurante {
+  background: var(--cartao); border: 1px solid var(--borda); border-radius: 16px; padding: 16px;
+}
+.restaurante-topo { display: flex; gap: 14px; align-items: flex-start; }
+.nota-total {
+  flex: 0 0 auto; text-align: center; background: var(--verde); color: #fff;
+  border-radius: 14px; padding: 8px 12px; min-width: 74px;
+}
+.nota-total strong { display: block; font-size: 1.6rem; line-height: 1.1; }
+.nota-total span { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.85; }
+.restaurante h3 { margin: 0; font-size: 1.12rem; line-height: 1.3; }
+.endereco { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
+.endereco a { color: var(--verde); font-weight: 600; }
+.medias-quesitos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 4px; }
+.media-quesito { background: var(--fundo); border: 1px solid var(--borda); border-radius: 12px; padding: 8px 10px; text-align: center; }
+.media-quesito span { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.media-quesito strong { font-size: 1.15rem; color: var(--verde); }
+.media-quesito .estrelas { display: block; font-size: 0.8rem; }
+.restaurante-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.avaliacoes { margin-top: 14px; border-top: 1px solid var(--borda); padding-top: 12px; display: flex; flex-direction: column; gap: 12px; }
+.avaliacao { background: var(--fundo); border-radius: 12px; padding: 12px 14px; }
+.avaliacao-topo { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.avaliacao-topo strong { color: var(--verde); }
+.avaliacao-data { color: var(--muted); font-size: 0.85rem; }
+.avaliacao-notas { margin: 4px 0; font-size: 0.92rem; }
+.avaliacao-notas .estrelas { font-size: 0.9rem; }
+.avaliacao p { margin: 4px 0 0; white-space: pre-wrap; word-break: break-word; }
+.vazio { text-align: center; color: var(--muted); padding: 28px 12px; font-weight: 600; }
+.rodape { margin-top: 26px; color: var(--muted); font-size: 0.85rem; text-align: center; }
+
+@media (min-width: 640px) {
+  .lista-controles { flex-direction: row; align-items: center; }
+  .lista-controles .busca { flex: 1; }
+  .ordenar select { flex: none; }
+}

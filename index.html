@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parmegiana — Avaliação de parmegianas</title>
+<meta name="description" content="Avalie parmegianas por sabor, tamanho e preço e veja a nota média de cada restaurante.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#173D32">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Parmegiana">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topo">
+  <div class="topo-inner">
+    <a class="marca" href="./" aria-label="Parmegiana — página inicial">
+      <img class="logo" src="icon.svg" alt="" width="44" height="44">
+      <span class="marca-texto">
+        <span class="marca-nome">Parmegiana</span>
+        <span class="marca-sub">sabor · tamanho · preço</span>
+      </span>
+    </a>
+    <button id="btn-compartilhar" type="button" class="btn-compartilhar">Compartilhar</button>
+  </div>
+</header>
+
+<main class="container">
+  <p id="aviso-config" class="aviso" hidden></p>
+
+  <section class="cartao" aria-labelledby="titulo-avaliar">
+    <h1 id="titulo-avaliar">Avaliar uma parmegiana</h1>
+    <p class="legenda">Busque o restaurante no Google Maps, selecione e dê suas notas de 1 a 5 estrelas.</p>
+
+    <label class="rotulo" for="busca-maps">Restaurante (Google Maps)</label>
+    <div id="busca-maps" class="busca-maps"></div>
+    <p id="msg-busca" class="legenda" role="status"></p>
+
+    <div id="restaurante-selecionado" class="selecionado" hidden>
+      <div>
+        <strong id="selecionado-nome"></strong>
+        <p id="selecionado-endereco" class="legenda"></p>
+      </div>
+      <button id="btn-trocar" type="button" class="btn-secundario">Trocar</button>
+    </div>
+
+    <form id="form-avaliacao" novalidate>
+      <label class="rotulo" for="avaliador">Seu nome</label>
+      <input id="avaliador" type="text" maxlength="60" autocomplete="name" placeholder="Como você quer aparecer na avaliação">
+
+      <div id="quesitos"></div>
+
+      <div class="media-previa" aria-live="polite">
+        <span>Sua nota média</span>
+        <strong id="media-previa">—</strong>
+        <span id="media-previa-estrelas" class="estrelas" aria-hidden="true"></span>
+      </div>
+
+      <label class="rotulo" for="comentario">Comentário (livre)</label>
+      <textarea id="comentario" rows="3" maxlength="1000" placeholder="O que achou? Molho, queijo, ponto da carne, serve quantas pessoas…"></textarea>
+
+      <p id="msg-form" class="msg-form" role="status"></p>
+      <button id="btn-enviar" type="submit" class="btn-primario">Enviar avaliação</button>
+    </form>
+  </section>
+
+  <section aria-labelledby="titulo-lista">
+    <div class="lista-cabecalho">
+      <h2 id="titulo-lista">Restaurantes avaliados</h2>
+      <button id="btn-atualizar" type="button" class="btn-secundario">↻ Atualizar</button>
+    </div>
+    <p id="contagem" class="legenda" role="status" aria-live="polite">Carregando avaliações…</p>
+
+    <div class="lista-controles">
+      <label class="busca">
+        <span class="sr-only">Filtrar restaurantes avaliados</span>
+        <svg class="lupa" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+        <input id="filtro" type="search" placeholder="Filtrar por nome ou bairro" autocomplete="off">
+      </label>
+      <label class="ordenar">
+        <span>Ordenar por</span>
+        <select id="ordenacao">
+          <option value="media">Nota média: maior primeiro</option>
+          <option value="avaliacoes">Mais avaliações</option>
+          <option value="recentes">Avaliados recentemente</option>
+          <option value="nome">Nome A–Z</option>
+        </select>
+      </label>
+    </div>
+
+    <p id="erro-lista" class="erro" hidden></p>
+    <div id="lista" class="lista"></div>
+    <p id="vazio" class="vazio" hidden>Nenhum restaurante avaliado ainda. Seja a primeira pessoa a avaliar uma parmegiana acima. 🍝</p>
+  </section>
+
+  <footer class="rodape">
+    <p>As avaliações são públicas: todo mundo que abrir este link vê as notas e comentários de todas as pessoas.</p>
+  </footer>
+</main>
+
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    var tinhaController = !!navigator.serviceWorker.controller;
+    var recarregando = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!tinhaController) { tinhaController = true; return; }
+      if (recarregando) return;
+      recarregando = true;
+      location.reload();
+    });
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+</script>
+</body>
+</html>
