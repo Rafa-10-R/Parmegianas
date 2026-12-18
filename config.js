@@ -8,6 +8,6 @@ window.PARMEGIANA_CONFIG = {
   googleMapsApiKey: "",
 
   // Projeto do Firebase onde ficam as avaliações compartilhadas.
-  firebaseProjectId: "",
-  firebaseApiKey: "",
+  firebaseProjectId: "parmegiana-833c6",
+  firebaseApiKey: "AIzaSyCyJKMZWe2eJpX8u5sV-6TyiYnWaN-KETQ",
 };
