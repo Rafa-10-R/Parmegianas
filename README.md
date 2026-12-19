@@ -1,4 +1,4 @@
-# Parmegiana 🍝
+# The Best Parmegiana 🍝
 
 Webapp compartilhável para avaliar parmegianas: notas de 1 a 5 estrelas em
 **sabor**, **tamanho** e **preço**, nota média total, comentário livre e busca

@@ -405,7 +405,7 @@ async function aoEnviar(evento) {
 // ---------- Compartilhar ----------
 async function compartilhar() {
   const dados = {
-    title: "Parmegiana — Avaliação de parmegianas",
+    title: "The Best Parmegiana — Avaliação de parmegianas",
     text: "Avalie parmegianas por sabor, tamanho e preço e veja as notas de todo mundo:",
     url: location.href,
   };
