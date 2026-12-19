@@ -5,7 +5,7 @@
 window.PARMEGIANA_CONFIG = {
   // Chave do Google Maps Platform (Maps JavaScript API + Places API).
   // Restrinja a chave ao domínio rafa-10-r.github.io no Google Cloud.
-  googleMapsApiKey: "",
+  googleMapsApiKey: "AIzaSyCXusmG5BRx4A-dTGdtx5cD9Ve3c6BqJEM",
 
   // Projeto do Firebase onde ficam as avaliações compartilhadas.
   firebaseProjectId: "parmegiana-833c6",
