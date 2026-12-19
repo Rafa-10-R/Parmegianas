@@ -117,6 +117,7 @@ function carregarGoogleMaps() {
     if (window.google && window.google.maps && google.maps.importLibrary) return resolve();
     const script = document.createElement("script");
     window.__parmegianaMapsPronto = () => resolve();
+    window.gm_authFailure = () => reject(new Error("chave recusada pelo Google (gm_authFailure)"));
     script.src =
       "https://maps.googleapis.com/maps/api/js?key=" +
       encodeURIComponent(config.googleMapsApiKey) +
@@ -163,7 +164,7 @@ async function montarBuscaMaps() {
     });
     wrap.appendChild(autocomplete);
   } catch (e) {
-    $("msg-busca").textContent = "A busca do Google Maps não carregou. Confira sua internet e recarregue a página.";
+    $("msg-busca").textContent = "A busca do Google Maps não carregou (" + (e && e.message ? e.message : e) + "). Recarregue a página.";
   }
 }
 
