@@ -114,15 +114,16 @@ function limparSelecao() {
 // ---------- Busca no Google Maps (Places API) ----------
 function carregarGoogleMaps() {
   return new Promise((resolve, reject) => {
-    if (window.google && window.google.maps) return resolve();
+    if (window.google && window.google.maps && google.maps.importLibrary) return resolve();
     const script = document.createElement("script");
+    window.__parmegianaMapsPronto = () => resolve();
     script.src =
       "https://maps.googleapis.com/maps/api/js?key=" +
       encodeURIComponent(config.googleMapsApiKey) +
-      "&libraries=places&language=pt-BR&region=BR&loading=async";
+      "&libraries=places&language=pt-BR&region=BR&loading=async&callback=__parmegianaMapsPronto";
     script.async = true;
-    script.onload = resolve;
     script.onerror = () => reject(new Error("Não foi possível carregar o Google Maps."));
+    setTimeout(() => reject(new Error("Tempo esgotado ao carregar o Google Maps.")), 20000);
     document.head.appendChild(script);
   });
 }
