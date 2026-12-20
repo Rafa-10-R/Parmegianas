@@ -416,17 +416,31 @@ async function reivindicarAvaliacao(avaliacao) {
   });
 }
 
+function urlDocumento(id) {
+  let url =
+    "https://firestore.googleapis.com/v1/projects/" +
+    encodeURIComponent(config.firebaseProjectId) +
+    "/databases/(default)/documents/avaliacoes/" +
+    encodeURIComponent(id);
+  if (config.firebaseApiKey) url += "?key=" + encodeURIComponent(config.firebaseApiKey);
+  return url;
+}
+
 async function patchAvaliacao(id, campos, fields) {
-  const base = urlColecao();
+  const base = urlDocumento(id);
   const separador = base.includes("?") ? "&" : "?";
-  const url = base + "/" + encodeURIComponent(id) + separador +
+  const url = base + separador +
     campos.map((c) => "updateMask.fieldPaths=" + c).join("&");
   const resp = await fetch(url, {
     method: "PATCH",
     headers: await cabecalhosAuth(),
     body: JSON.stringify({ fields }),
   });
-  if (!resp.ok) throw new Error("Não foi possível salvar (" + resp.status + ").");
+  if (!resp.ok) {
+    let detalhe = "";
+    try { detalhe = (await resp.json())?.error?.message || ""; } catch (e) { /* sem detalhe */ }
+    throw new Error("Não foi possível salvar (" + resp.status + (detalhe ? ": " + detalhe : "") + ").");
+  }
   return resp.json();
 }
 
@@ -445,8 +459,7 @@ async function editarAvaliacao(avaliacao, notas, comentario) {
 }
 
 async function apagarAvaliacao(avaliacao) {
-  const base = urlColecao();
-  const resp = await fetch(base + "/" + encodeURIComponent(avaliacao.id), {
+  const resp = await fetch(urlDocumento(avaliacao.id), {
     method: "DELETE",
     headers: await cabecalhosAuth(),
   });
