@@ -160,3 +160,25 @@ textarea { resize: vertical; }
 .completar-atendimento { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: 0.92rem; font-weight: 600; color: var(--verde); }
 .completar-atendimento .estrela-btn { min-width: 36px; min-height: 36px; font-size: 1.4rem; }
 @media (min-width: 640px) { .medias-quesitos { grid-template-columns: repeat(4, 1fr); } }
+
+/* Login e usuário */
+.topo-acoes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.area-usuario { display: flex; align-items: center; gap: 8px; }
+.usuario-nome { font-weight: 700; color: var(--verde); max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn-sair { min-height: 44px; }
+.login { max-width: 480px; margin: 24px auto; }
+.login input[type="email"], .login input[type="password"] {
+  width: 100%; padding: 11px 12px; font: inherit;
+  border: 1px solid var(--borda); border-radius: 12px; background: var(--cartao); color: var(--texto);
+}
+.login-acoes { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; align-items: flex-start; }
+.btn-link {
+  border: none; background: none; cursor: pointer; padding: 8px 4px;
+  color: var(--verde); font-weight: 700; text-decoration: underline; min-height: 44px;
+}
+.avaliando-como { margin: 14px 0 0; }
+.acoes-edicao { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.btn-perigo {
+  min-height: 40px; padding: 8px 14px; border-radius: 999px; font-weight: 700; cursor: pointer;
+  border: 1px solid var(--tomate); background: var(--cartao); color: var(--tomate); white-space: nowrap;
+}

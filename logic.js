@@ -95,6 +95,7 @@ export function codificarDocumento(avaliacao) {
     media: { doubleValue: mediaNotas(avaliacao.sabor, avaliacao.tamanho, avaliacao.preco, avaliacao.atendimento) },
     comentario: { stringValue: avaliacao.comentario || "" },
   };
+  if (avaliacao.uid) fields.uid = { stringValue: avaliacao.uid };
   if (Number.isFinite(avaliacao.atendimento))
     fields.atendimento = { integerValue: String(avaliacao.atendimento) };
   if (Number.isFinite(avaliacao.lat)) fields.lat = { doubleValue: avaliacao.lat };
@@ -124,6 +125,7 @@ export function decodificarDocumento(doc) {
     lat: valorCampo(f.lat),
     lng: valorCampo(f.lng),
     avaliador: valorCampo(f.avaliador) || "Anônimo",
+    uid: valorCampo(f.uid) || null,
     sabor: valorCampo(f.sabor),
     tamanho: valorCampo(f.tamanho),
     preco: valorCampo(f.preco),

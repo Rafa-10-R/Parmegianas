@@ -1,18 +1,29 @@
 rules_version = '2';
 
-// Regras do banco de avaliações do The Best Parmegiana.
-// - Qualquer pessoa pode LER as avaliações (a lista é pública).
-// - Qualquer pessoa pode CRIAR uma avaliação válida (sem login).
-// - Uma avaliação antiga, sem atendimento, pode ser COMPLETADA uma única vez
-//   com a nota de atendimento (e a média recalculada); nada mais pode mudar.
-// - Ninguém pode apagar pelo app (só o dono, no console do Firebase).
+// Regras do banco de avaliações do The Best Parmegiana (lista entre amigos).
+// - Só quem está LOGADO (Firebase Authentication, e-mail+senha) pode ler,
+//   criar, editar ou apagar avaliações. Sem login, nada é acessível.
+// - Cada avaliação nova grava o uid do autor; só o autor pode editar ou
+//   apagar a própria avaliação. placeId e uid são imutáveis na edição.
+// - Avaliações ANTIGAS (criadas antes do login, sem uid) podem ser
+//   REIVINDICADAS uma única vez por um usuário logado: a atualização só pode
+//   acrescentar o uid (e, opcionalmente, o atendimento + média recalculada),
+//   sem mudar nenhum outro campo. RISCO conhecido e aceito: como as antigas
+//   não têm dono registrado, qualquer amigo logado poderia reivindicar uma
+//   avaliação antiga que não é dele — depois de reivindicada, ela passa a
+//   ser só dele. Reivindique as suas assim que entrar pela primeira vez.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /avaliacoes/{avaliacao} {
-      allow read: if true;
-      allow create: if avaliacaoValida(request.resource.data);
-      allow update: if completandoAtendimento(resource.data, request.resource.data);
-      allow delete: if false;
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && avaliacaoValida(request.resource.data);
+      allow update: if request.auth != null
+        && (edicaoDoAutor(resource.data, request.resource.data)
+            || reivindicandoAntiga(resource.data, request.resource.data));
+      allow delete: if request.auth != null
+        && resource.data.uid == request.auth.uid;
     }
     match /{document=**} {
       allow read, write: if false;
@@ -40,33 +51,47 @@ function mediaConfere(d) {
     );
 }
 
+// Avaliação completa e válida, já com dono (uid) e os quatro quesitos.
 function avaliacaoValida(d) {
   return d.keys().hasOnly([
       'placeId', 'restauranteNome', 'endereco', 'lat', 'lng',
-      'avaliador', 'sabor', 'tamanho', 'preco', 'atendimento', 'media', 'comentario'
+      'avaliador', 'uid', 'sabor', 'tamanho', 'preco', 'atendimento',
+      'media', 'comentario'
     ])
     && d.keys().hasAll([
       'placeId', 'restauranteNome', 'endereco',
-      'avaliador', 'sabor', 'tamanho', 'preco', 'media', 'comentario'
+      'avaliador', 'uid', 'sabor', 'tamanho', 'preco', 'atendimento',
+      'media', 'comentario'
     ])
     && textoValido(d.placeId, 300) && d.placeId.size() > 0
     && textoValido(d.restauranteNome, 200) && d.restauranteNome.size() > 0
     && textoValido(d.endereco, 400)
     && textoValido(d.avaliador, 60) && d.avaliador.size() > 0
+    && textoValido(d.uid, 128) && d.uid.size() > 0
     && notaValida(d.sabor) && notaValida(d.tamanho) && notaValida(d.preco)
-    && (!('atendimento' in d) || notaValida(d.atendimento))
+    && notaValida(d.atendimento)
     && mediaConfere(d)
     && textoValido(d.comentario, 1000)
     && (!('lat' in d) || (d.lat is number && d.lat >= -90 && d.lat <= 90))
     && (!('lng' in d) || (d.lng is number && d.lng >= -180 && d.lng <= 180));
 }
 
-// Só permite acrescentar o atendimento (e a média recalculada) a uma
-// avaliação que ainda não tem esse quesito. Todos os outros campos
-// precisam continuar exatamente iguais.
-function completandoAtendimento(antes, depois) {
-  return !('atendimento' in antes)
-    && depois.diff(antes).affectedKeys().hasOnly(['atendimento', 'media'])
-    && notaValida(depois.atendimento)
+// O autor edita a própria avaliação: continua válida, mesmo restaurante
+// (placeId) e mesmo dono (uid).
+function edicaoDoAutor(antes, depois) {
+  return 'uid' in antes && antes.uid == request.auth.uid
+    && depois.placeId == antes.placeId
+    && depois.uid == antes.uid
+    && avaliacaoValida(depois);
+}
+
+// Reivindicação de avaliação antiga (sem uid), uma única vez: só acrescenta
+// o uid de quem está logado e, opcionalmente, completa o atendimento com a
+// média recalculada. Nenhum outro campo pode mudar.
+function reivindicandoAntiga(antes, depois) {
+  return !('uid' in antes)
+    && depois.uid == request.auth.uid
+    && depois.diff(antes).affectedKeys().hasOnly(['uid', 'atendimento', 'media'])
+    && (!('atendimento' in depois) || notaValida(depois.atendimento))
     && mediaConfere(depois);
 }

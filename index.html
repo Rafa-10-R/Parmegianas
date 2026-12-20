@@ -27,13 +27,38 @@
         <span class="marca-sub">sabor · tamanho · preço · atendimento</span>
       </span>
     </a>
-    <button id="btn-compartilhar" type="button" class="btn-compartilhar">Compartilhar</button>
+    <div class="topo-acoes">
+      <span id="area-usuario" class="area-usuario"></span>
+      <button id="btn-compartilhar" type="button" class="btn-compartilhar">Compartilhar</button>
+    </div>
   </div>
 </header>
 
 <main class="container">
   <p id="aviso-config" class="aviso" hidden></p>
 
+  <section id="area-login" class="cartao login" aria-labelledby="titulo-login" hidden>
+    <h1 id="titulo-login">Entrar</h1>
+    <p class="legenda">A lista de parmegianas é só entre amigos: entre com seu e-mail e senha para ver e fazer avaliações. Ainda não tem conta? Crie uma em segundos.</p>
+    <form id="form-login" novalidate>
+      <div id="campo-nome" hidden>
+        <label class="rotulo" for="login-nome">Seu nome</label>
+        <input id="login-nome" type="text" maxlength="60" autocomplete="name" placeholder="Como você quer aparecer nas avaliações">
+      </div>
+      <label class="rotulo" for="login-email">E-mail</label>
+      <input id="login-email" type="email" autocomplete="email" placeholder="voce@exemplo.com">
+      <label class="rotulo" for="login-senha">Senha</label>
+      <input id="login-senha" type="password" autocomplete="current-password" placeholder="Sua senha (mínimo 6 caracteres)">
+      <p id="msg-login" class="msg-form" role="status"></p>
+      <button id="btn-login" type="submit" class="btn-primario">Entrar</button>
+    </form>
+    <div class="login-acoes">
+      <button id="btn-alternar-login" type="button" class="btn-link">Ainda não tenho conta — criar conta</button>
+      <button id="btn-recuperar-senha" type="button" class="btn-link">Esqueci minha senha</button>
+    </div>
+  </section>
+
+  <div id="area-app" hidden>
   <section class="cartao" aria-labelledby="titulo-avaliar">
     <h1 id="titulo-avaliar">Avaliar uma parmegiana</h1>
     <p class="legenda">Busque o restaurante no Google Maps, selecione e dê suas notas de 1 a 5 estrelas.</p>
@@ -51,8 +76,7 @@
     </div>
 
     <form id="form-avaliacao" novalidate>
-      <label class="rotulo" for="avaliador">Seu nome</label>
-      <input id="avaliador" type="text" maxlength="60" autocomplete="name" placeholder="Como você quer aparecer na avaliação">
+      <p class="legenda avaliando-como">Avaliando como <strong id="avaliador-nome"></strong></p>
 
       <div id="quesitos"></div>
 
@@ -67,6 +91,10 @@
 
       <p id="msg-form" class="msg-form" role="status"></p>
       <button id="btn-enviar" type="submit" class="btn-primario">Enviar avaliação</button>
+      <div id="acoes-edicao" class="acoes-edicao" hidden>
+        <button id="btn-cancelar-edicao" type="button" class="btn-secundario">Cancelar edição</button>
+        <button id="btn-apagar-avaliacao" type="button" class="btn-perigo">Apagar minha avaliação</button>
+      </div>
     </form>
   </section>
 
@@ -100,8 +128,9 @@
   </section>
 
   <footer class="rodape">
-    <p>As avaliações são públicas: todo mundo que abrir este link vê as notas e comentários de todas as pessoas.</p>
+    <p>Lista entre amigos: só quem entra com e-mail e senha vê as avaliações, e cada pessoa só edita ou apaga as próprias.</p>
   </footer>
+  </div>
 </main>
 
 <script src="config.js"></script>

@@ -20,6 +20,12 @@ const estado = {
   notas: { sabor: 0, tamanho: 0, preco: 0, atendimento: 0 },
   restaurantes: [],
   expandidos: new Set(),
+  usuario: null, // { uid, email, nome }
+  idToken: null,
+  idTokenExpiraEm: 0,
+  editando: null, // avaliação própria em edição
+  modoLogin: "entrar", // ou "criar"
+  buscaMontada: false,
 };
 
 const AJUDAS = {
@@ -169,6 +175,178 @@ async function montarBuscaMaps() {
   }
 }
 
+
+// ---------- Login (Firebase Authentication via REST) ----------
+const CHAVE_SESSAO = "parmegiana-sessao";
+
+function urlAuth(acao) {
+  return "https://identitytoolkit.googleapis.com/v1/accounts:" + acao +
+    "?key=" + encodeURIComponent(config.firebaseApiKey || "");
+}
+
+const ERROS_AUTH = {
+  EMAIL_EXISTS: "Já existe conta com esse e-mail. Tente entrar.",
+  EMAIL_NOT_FOUND: "Não achei conta com esse e-mail. Confira ou crie uma conta.",
+  INVALID_PASSWORD: "Senha incorreta. Tente de novo ou recupere a senha.",
+  INVALID_LOGIN_CREDENTIALS: "E-mail ou senha incorretos. Confira e tente de novo.",
+  WEAK_PASSWORD: "A senha precisa ter pelo menos 6 caracteres.",
+  INVALID_EMAIL: "Esse e-mail não parece válido.",
+  TOO_MANY_ATTEMPTS_TRY_LATER: "Muitas tentativas seguidas. Espere um pouco e tente de novo.",
+  OPERATION_NOT_ALLOWED: "O login por e-mail ainda não foi ativado no Firebase (passo do dono do app).",
+};
+
+async function chamarAuth(acao, corpo) {
+  const resp = await fetch(urlAuth(acao), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(corpo),
+  });
+  const dados = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    const codigo = String(dados?.error?.message || "").split(" ")[0].split(":")[0];
+    throw new Error(ERROS_AUTH[codigo] || "Não foi possível concluir (" + (codigo || resp.status) + ").");
+  }
+  return dados;
+}
+
+function guardarSessao(dados, nome) {
+  estado.usuario = {
+    uid: dados.localId || dados.user_id,
+    email: dados.email || estado.usuario?.email || "",
+    nome: nome || estado.usuario?.nome || localStorage.getItem("parmegiana-avaliador") || "",
+  };
+  estado.idToken = dados.idToken || dados.id_token;
+  const validade = Number(dados.expiresIn || dados.expires_in || 3600);
+  estado.idTokenExpiraEm = Date.now() + validade * 1000;
+  localStorage.setItem(CHAVE_SESSAO, JSON.stringify({
+    refreshToken: dados.refreshToken || dados.refresh_token,
+    uid: estado.usuario.uid,
+    email: estado.usuario.email,
+    nome: estado.usuario.nome,
+  }));
+  if (estado.usuario.nome) localStorage.setItem("parmegiana-avaliador", estado.usuario.nome);
+}
+
+async function renovarToken() {
+  const sessao = JSON.parse(localStorage.getItem(CHAVE_SESSAO) || "null");
+  if (!sessao?.refreshToken) throw new Error("Sessão expirada. Entre de novo.");
+  const resp = await fetch(
+    "https://securetoken.googleapis.com/v1/token?key=" + encodeURIComponent(config.firebaseApiKey || ""),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: sessao.refreshToken }),
+    }
+  );
+  const dados = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error("Sessão expirada. Entre de novo.");
+  estado.usuario = { uid: sessao.uid, email: sessao.email || "", nome: sessao.nome || "" };
+  guardarSessao({ ...dados, localId: sessao.uid, email: sessao.email }, sessao.nome);
+}
+
+async function garantirToken() {
+  if (!estado.usuario) throw new Error("Entre para continuar.");
+  if (!estado.idToken || Date.now() > estado.idTokenExpiraEm - 60000) await renovarToken();
+  return estado.idToken;
+}
+
+function sair() {
+  localStorage.removeItem(CHAVE_SESSAO);
+  estado.usuario = null;
+  estado.idToken = null;
+  estado.editando = null;
+  estado.restaurantes = [];
+  mostrarTela();
+}
+
+function mostrarTela() {
+  const logado = Boolean(estado.usuario);
+  $("area-login").hidden = logado;
+  $("area-app").hidden = !logado;
+  const area = $("area-usuario");
+  area.replaceChildren();
+  if (logado) {
+    const nome = elemento("span", "usuario-nome", estado.usuario.nome || estado.usuario.email);
+    const btnSair = elemento("button", "btn-secundario btn-sair", "Sair");
+    btnSair.type = "button";
+    btnSair.addEventListener("click", sair);
+    area.append(nome, btnSair);
+    $("avaliador-nome").textContent = estado.usuario.nome || estado.usuario.email;
+    if (!estado.buscaMontada) { estado.buscaMontada = true; montarBuscaMaps(); }
+    carregarLista();
+  } else {
+    const btnEntrar = elemento("button", "btn-secundario btn-sair", "Entrar");
+    btnEntrar.type = "button";
+    btnEntrar.addEventListener("click", () => $("login-email").focus());
+    area.appendChild(btnEntrar);
+  }
+}
+
+function mensagemLogin(texto, tipo) {
+  const msg = $("msg-login");
+  msg.textContent = texto;
+  msg.className = "msg-form" + (tipo ? " " + tipo : "");
+}
+
+function alternarModoLogin() {
+  estado.modoLogin = estado.modoLogin === "entrar" ? "criar" : "entrar";
+  const criando = estado.modoLogin === "criar";
+  $("campo-nome").hidden = !criando;
+  $("titulo-login").textContent = criando ? "Criar conta" : "Entrar";
+  $("btn-login").textContent = criando ? "Criar conta e entrar" : "Entrar";
+  $("btn-alternar-login").textContent = criando
+    ? "Já tenho conta — entrar"
+    : "Ainda não tenho conta — criar conta";
+  $("login-senha").autocomplete = criando ? "new-password" : "current-password";
+  mensagemLogin("");
+}
+
+async function aoEnviarLogin(evento) {
+  evento.preventDefault();
+  const email = $("login-email").value.trim();
+  const senha = $("login-senha").value;
+  const nome = $("login-nome").value.trim();
+  if (estado.modoLogin === "criar" && !nome)
+    return mensagemLogin("Escreva seu nome para aparecer nas avaliações.", "erro-msg");
+  if (!email || !senha)
+    return mensagemLogin("Preencha e-mail e senha.", "erro-msg");
+  const btn = $("btn-login");
+  btn.disabled = true;
+  try {
+    const acao = estado.modoLogin === "criar" ? "signUp" : "signInWithPassword";
+    const dados = await chamarAuth(acao, { email, password: senha, returnSecureToken: true });
+    guardarSessao(dados, nome || localStorage.getItem("parmegiana-avaliador") || email.split("@")[0]);
+    $("login-senha").value = "";
+    mensagemLogin("");
+    mostrarTela();
+  } catch (e) {
+    mensagemLogin(e.message, "erro-msg");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function recuperarSenha() {
+  const email = $("login-email").value.trim();
+  if (!email) return mensagemLogin("Escreva seu e-mail acima e toque em Esqueci minha senha.", "erro-msg");
+  try {
+    await chamarAuth("sendOobCode", { requestType: "PASSWORD_RESET", email });
+    mensagemLogin("Se esse e-mail tiver conta, o Google enviou um link para redefinir a senha. Confira sua caixa de entrada.", "ok");
+  } catch (e) {
+    mensagemLogin(e.message, "erro-msg");
+  }
+}
+
+async function restaurarSessao() {
+  try {
+    await renovarToken();
+  } catch (e) {
+    localStorage.removeItem(CHAVE_SESSAO);
+    estado.usuario = null;
+  }
+  mostrarTela();
+}
+
 // ---------- Banco compartilhado (Firestore REST) ----------
 function urlColecao() {
   let url =
@@ -179,6 +357,10 @@ function urlColecao() {
   return url;
 }
 
+async function cabecalhosAuth() {
+  return { "Content-Type": "application/json", Authorization: "Bearer " + (await garantirToken()) };
+}
+
 async function buscarAvaliacoes() {
   const avaliacoes = [];
   let pageToken = "";
@@ -186,7 +368,7 @@ async function buscarAvaliacoes() {
     const separador = urlColecao().includes("?") ? "&" : "?";
     const url = urlColecao() + separador + "pageSize=300" +
       (pageToken ? "&pageToken=" + encodeURIComponent(pageToken) : "");
-    const resp = await fetch(url);
+    const resp = await fetch(url, { headers: await cabecalhosAuth() });
     if (!resp.ok) throw new Error("Firestore respondeu " + resp.status);
     const dados = await resp.json();
     for (const doc of dados.documents || []) {
@@ -201,7 +383,7 @@ async function buscarAvaliacoes() {
 async function enviarAvaliacao(avaliacao) {
   const resp = await fetch(urlColecao(), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: await cabecalhosAuth(),
     body: JSON.stringify(codificarDocumento(avaliacao)),
   });
   if (!resp.ok) {
@@ -212,23 +394,63 @@ async function enviarAvaliacao(avaliacao) {
   return resp.json();
 }
 
-// Completa o atendimento de uma avaliação antiga (sem esse quesito).
+// Completa o atendimento da própria avaliação antiga. Se ela ainda não tem
+// dono (uid), o mesmo envio a reivindica para quem está logado.
 async function completarAtendimento(avaliacao, nota) {
+  const campos = ["atendimento", "media"];
+  const fields = {
+    atendimento: { integerValue: String(nota) },
+    media: { doubleValue: mediaNotas(avaliacao.sabor, avaliacao.tamanho, avaliacao.preco, nota) },
+  };
+  if (!avaliacao.uid) {
+    campos.push("uid");
+    fields.uid = { stringValue: estado.usuario.uid };
+  }
+  return patchAvaliacao(avaliacao.id, campos, fields);
+}
+
+// Reivindica uma avaliação antiga (sem uid) para quem está logado.
+async function reivindicarAvaliacao(avaliacao) {
+  return patchAvaliacao(avaliacao.id, ["uid"], {
+    uid: { stringValue: estado.usuario.uid },
+  });
+}
+
+async function patchAvaliacao(id, campos, fields) {
   const base = urlColecao();
   const separador = base.includes("?") ? "&" : "?";
-  const url = base + "/" + encodeURIComponent(avaliacao.id) + separador +
-    "updateMask.fieldPaths=atendimento&updateMask.fieldPaths=media";
-  const media = mediaNotas(avaliacao.sabor, avaliacao.tamanho, avaliacao.preco, nota);
+  const url = base + "/" + encodeURIComponent(id) + separador +
+    campos.map((c) => "updateMask.fieldPaths=" + c).join("&");
   const resp = await fetch(url, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fields: {
-      atendimento: { integerValue: String(nota) },
-      media: { doubleValue: media },
-    } }),
+    headers: await cabecalhosAuth(),
+    body: JSON.stringify({ fields }),
   });
-  if (!resp.ok) throw new Error("Não foi possível salvar o atendimento (" + resp.status + ").");
+  if (!resp.ok) throw new Error("Não foi possível salvar (" + resp.status + ").");
   return resp.json();
+}
+
+// Edita a própria avaliação (quesitos + comentário; placeId e uid não mudam).
+async function editarAvaliacao(avaliacao, notas, comentario) {
+  const campos = ["sabor", "tamanho", "preco", "atendimento", "media", "comentario"];
+  const fields = {
+    sabor: { integerValue: String(notas.sabor) },
+    tamanho: { integerValue: String(notas.tamanho) },
+    preco: { integerValue: String(notas.preco) },
+    atendimento: { integerValue: String(notas.atendimento) },
+    media: { doubleValue: mediaNotas(notas.sabor, notas.tamanho, notas.preco, notas.atendimento) },
+    comentario: { stringValue: comentario || "" },
+  };
+  return patchAvaliacao(avaliacao.id, campos, fields);
+}
+
+async function apagarAvaliacao(avaliacao) {
+  const base = urlColecao();
+  const resp = await fetch(base + "/" + encodeURIComponent(avaliacao.id), {
+    method: "DELETE",
+    headers: await cabecalhosAuth(),
+  });
+  if (!resp.ok) throw new Error("Não foi possível apagar (" + resp.status + ").");
 }
 
 // ---------- Lista de restaurantes avaliados ----------
@@ -284,12 +506,18 @@ function cartaoRestaurante(r) {
   cartao.appendChild(medias);
 
   const acoes = elemento("div", "restaurante-acoes");
-  const btnAvaliar = elemento("button", "btn-secundario", "Avaliar este restaurante");
+  const minha = r.avaliacoes.find((a) => a.uid && estado.usuario && a.uid === estado.usuario.uid);
+  const btnAvaliar = elemento("button", "btn-secundario",
+    minha ? "Editar minha avaliação" : "Avaliar este restaurante");
   btnAvaliar.type = "button";
   btnAvaliar.addEventListener("click", () => {
-    selecionarRestaurante({
-      placeId: r.placeId, nome: r.nome, endereco: r.endereco, lat: r.lat, lng: r.lng,
-    });
+    if (minha) iniciarEdicao(r, minha);
+    else {
+      cancelarEdicao();
+      selecionarRestaurante({
+        placeId: r.placeId, nome: r.nome, endereco: r.endereco, lat: r.lat, lng: r.lng,
+      });
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
   const expandido = estado.expandidos.has(r.placeId);
@@ -326,9 +554,14 @@ function cartaoRestaurante(r) {
         )
       );
       item.appendChild(notas);
-      if (!Number.isFinite(a.atendimento) && a.id) {
+      const ehMinha = a.uid && estado.usuario && a.uid === estado.usuario.uid;
+      const semDono = !a.uid;
+      if (!Number.isFinite(a.atendimento) && a.id && (ehMinha || semDono)) {
         const completar = elemento("div", "completar-atendimento");
-        completar.appendChild(elemento("span", null, "Falta o atendimento desta avaliação:"));
+        completar.appendChild(elemento("span", null,
+          semDono
+            ? "Falta o atendimento desta avaliação (ao completar, ela passa a ser sua):"
+            : "Falta o atendimento desta avaliação:"));
         const botoes = elemento("span", "estrelas-botoes");
         for (let valor = 1; valor <= 5; valor++) {
           const b = elemento("button", "estrela-btn", "★");
@@ -348,6 +581,24 @@ function cartaoRestaurante(r) {
         }
         completar.appendChild(botoes);
         item.appendChild(completar);
+      }
+      if (semDono && a.id && Number.isFinite(a.atendimento)) {
+        const reivindicar = elemento("div", "completar-atendimento");
+        reivindicar.appendChild(elemento("span", null, "Avaliação antiga, sem dono registrado."));
+        const btnReivindicar = elemento("button", "btn-secundario", "É minha avaliação");
+        btnReivindicar.type = "button";
+        btnReivindicar.addEventListener("click", async () => {
+          btnReivindicar.disabled = true;
+          try {
+            await reivindicarAvaliacao(a);
+            await carregarLista();
+          } catch (e) {
+            reivindicar.appendChild(elemento("span", "erro-msg", e.message));
+            btnReivindicar.disabled = false;
+          }
+        });
+        reivindicar.appendChild(btnReivindicar);
+        item.appendChild(reivindicar);
       }
       if (a.comentario) item.appendChild(elemento("p", null, a.comentario));
       lista.appendChild(item);
@@ -403,23 +654,63 @@ function mensagemForm(texto, tipo) {
   msg.className = "msg-form" + (tipo ? " " + tipo : "");
 }
 
+function iniciarEdicao(restaurante, avaliacao) {
+  estado.editando = avaliacao;
+  selecionarRestaurante({
+    placeId: restaurante.placeId, nome: restaurante.nome,
+    endereco: restaurante.endereco, lat: restaurante.lat, lng: restaurante.lng,
+  });
+  estado.notas = {
+    sabor: avaliacao.sabor || 0,
+    tamanho: avaliacao.tamanho || 0,
+    preco: avaliacao.preco || 0,
+    atendimento: avaliacao.atendimento || 0,
+  };
+  atualizarEstrelas();
+  $("comentario").value = avaliacao.comentario || "";
+  $("titulo-avaliar").textContent = "Editar minha avaliação";
+  $("btn-enviar").textContent = "Salvar alterações";
+  $("acoes-edicao").hidden = false;
+  mensagemForm("");
+}
+
+function cancelarEdicao() {
+  estado.editando = null;
+  estado.notas = { sabor: 0, tamanho: 0, preco: 0, atendimento: 0 };
+  atualizarEstrelas();
+  $("comentario").value = "";
+  $("titulo-avaliar").textContent = "Avaliar uma parmegiana";
+  $("btn-enviar").textContent = "Enviar avaliação";
+  $("acoes-edicao").hidden = true;
+}
+
 async function aoEnviar(evento) {
   evento.preventDefault();
-  const avaliador = $("avaliador").value.trim();
+  const avaliador = estado.usuario?.nome || estado.usuario?.email || "";
   const { sabor, tamanho, preco, atendimento } = estado.notas;
+  if (!estado.usuario)
+    return mensagemForm("Entre para avaliar.", "erro-msg");
   if (!estado.selecionado)
     return mensagemForm("Busque e selecione o restaurante no Google Maps primeiro.", "erro-msg");
-  if (!avaliador)
-    return mensagemForm("Escreva seu nome para a avaliação aparecer identificada.", "erro-msg");
   if (!sabor || !tamanho || !preco || !atendimento)
     return mensagemForm("Dê nota nos quatro quesitos: sabor, tamanho, preço e atendimento.", "erro-msg");
   if (!temBanco)
     return mensagemForm("O banco de avaliações ainda não foi configurado (veja o aviso no topo).", "erro-msg");
 
   const btn = $("btn-enviar");
+  const editando = estado.editando;
   btn.disabled = true;
-  btn.textContent = "Enviando…";
+  btn.textContent = editando ? "Salvando…" : "Enviando…";
   try {
+    if (editando) {
+      await editarAvaliacao(editando, estado.notas, $("comentario").value.trim());
+      estado.expandidos.add(estado.selecionado.placeId);
+      cancelarEdicao();
+      mensagemForm("Avaliação atualizada! 🍝", "ok");
+      await carregarLista();
+      $("titulo-lista").scrollIntoView({ behavior: "smooth" });
+      return;
+    }
     await enviarAvaliacao({
       placeId: estado.selecionado.placeId,
       restauranteNome: estado.selecionado.nome,
@@ -427,6 +718,7 @@ async function aoEnviar(evento) {
       lat: estado.selecionado.lat,
       lng: estado.selecionado.lng,
       avaliador,
+      uid: estado.usuario.uid,
       sabor, tamanho, preco, atendimento,
       comentario: $("comentario").value.trim(),
     });
@@ -435,14 +727,14 @@ async function aoEnviar(evento) {
     atualizarEstrelas();
     $("comentario").value = "";
     estado.expandidos.add(estado.selecionado.placeId);
-    mensagemForm("Avaliação enviada! Ela já está visível para todo mundo na lista abaixo. 🍝", "ok");
+    mensagemForm("Avaliação enviada! Ela já está visível para os amigos na lista abaixo. 🍝", "ok");
     await carregarLista();
     $("titulo-lista").scrollIntoView({ behavior: "smooth" });
   } catch (e) {
     mensagemForm(e.message || "Algo deu errado ao enviar. Tente de novo.", "erro-msg");
   } finally {
     btn.disabled = false;
-    btn.textContent = "Enviar avaliação";
+    btn.textContent = estado.editando ? "Salvar alterações" : "Enviar avaliação";
   }
 }
 
@@ -467,15 +759,28 @@ async function compartilhar() {
 mostrarAvisoConfig();
 montarQuesitos();
 atualizarEstrelas();
-montarBuscaMaps();
-carregarLista();
-
-const nomeSalvo = localStorage.getItem("parmegiana-avaliador");
-if (nomeSalvo) $("avaliador").value = nomeSalvo;
+restaurarSessao();
 
 $("btn-trocar").addEventListener("click", limparSelecao);
 $("form-avaliacao").addEventListener("submit", aoEnviar);
 $("btn-atualizar").addEventListener("click", carregarLista);
 $("btn-compartilhar").addEventListener("click", compartilhar);
+$("form-login").addEventListener("submit", aoEnviarLogin);
+$("btn-alternar-login").addEventListener("click", alternarModoLogin);
+$("btn-recuperar-senha").addEventListener("click", recuperarSenha);
+$("btn-cancelar-edicao").addEventListener("click", () => { cancelarEdicao(); limparSelecao(); });
+$("btn-apagar-avaliacao").addEventListener("click", async () => {
+  if (!estado.editando) return;
+  if (!confirm("Apagar sua avaliação deste restaurante? Não dá para desfazer.")) return;
+  try {
+    await apagarAvaliacao(estado.editando);
+    cancelarEdicao();
+    limparSelecao();
+    mensagemForm("Avaliação apagada.", "ok");
+    await carregarLista();
+  } catch (e) {
+    mensagemForm(e.message, "erro-msg");
+  }
+});
 $("filtro").addEventListener("input", renderizarLista);
 $("ordenacao").addEventListener("change", renderizarLista);
