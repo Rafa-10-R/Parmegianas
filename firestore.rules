@@ -5,13 +5,8 @@ rules_version = '2';
 //   criar, editar ou apagar avaliações. Sem login, nada é acessível.
 // - Cada avaliação nova grava o uid do autor; só o autor pode editar ou
 //   apagar a própria avaliação. placeId e uid são imutáveis na edição.
-// - Avaliações ANTIGAS (criadas antes do login, sem uid) podem ser
-//   REIVINDICADAS uma única vez por um usuário logado: a atualização só pode
-//   acrescentar o uid (e, opcionalmente, o atendimento + média recalculada),
-//   sem mudar nenhum outro campo. RISCO conhecido e aceito: como as antigas
-//   não têm dono registrado, qualquer amigo logado poderia reivindicar uma
-//   avaliação antiga que não é dele — depois de reivindicada, ela passa a
-//   ser só dele. Reivindique as suas assim que entrar pela primeira vez.
+// - Todas as avaliações já têm dono (uid). Não existe reivindicação:
+//   ninguém altera avaliação de outro login, sem exceção.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /avaliacoes/{avaliacao} {
@@ -20,8 +15,7 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && avaliacaoValida(request.resource.data);
       allow update: if request.auth != null
-        && (edicaoDoAutor(resource.data, request.resource.data)
-            || reivindicandoAntiga(resource.data, request.resource.data));
+        && edicaoDoAutor(resource.data, request.resource.data);
       allow delete: if request.auth != null
         && resource.data.uid == request.auth.uid;
     }
@@ -85,13 +79,3 @@ function edicaoDoAutor(antes, depois) {
     && avaliacaoValida(depois);
 }
 
-// Reivindicação de avaliação antiga (sem uid), uma única vez: só acrescenta
-// o uid de quem está logado e, opcionalmente, completa o atendimento com a
-// média recalculada. Nenhum outro campo pode mudar.
-function reivindicandoAntiga(antes, depois) {
-  return !('uid' in antes)
-    && depois.uid == request.auth.uid
-    && depois.diff(antes).affectedKeys().hasOnly(['uid', 'atendimento', 'media'])
-    && (!('atendimento' in depois) || notaValida(depois.atendimento))
-    && mediaConfere(depois);
-}
