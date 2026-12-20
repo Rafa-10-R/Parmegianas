@@ -774,7 +774,6 @@ montarQuesitos();
 atualizarEstrelas();
 restaurarSessao();
 
-$("btn-trocar").addEventListener("click", limparSelecao);
 $("form-avaliacao").addEventListener("submit", aoEnviar);
 $("btn-atualizar").addEventListener("click", carregarLista);
 $("btn-compartilhar").addEventListener("click", compartilhar);

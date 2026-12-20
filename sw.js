@@ -1,7 +1,7 @@
 // Service worker do Parmegiana.
 // IMPORTANTE: a cada push que mudar index.html/app.js/logic.js/style.css,
 // aumente a versão do CACHE_NAME, senão os celulares servem o código antigo.
-const CACHE_NAME = "parmegiana-v11";
+const CACHE_NAME = "parmegiana-v12";
 const ARQUIVOS = ["./", "index.html", "style.css", "app.js", "logic.js", "config.js", "manifest.json", "icon.svg"];
 
 self.addEventListener("install", (evento) => {
