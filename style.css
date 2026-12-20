@@ -134,9 +134,9 @@ textarea { resize: vertical; }
 .restaurante h3 { margin: 0; font-size: 1.12rem; line-height: 1.3; }
 .endereco { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
 .endereco a { color: var(--verde); font-weight: 600; }
-.medias-quesitos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 4px; }
+.medias-quesitos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 14px 0 4px; }
 .media-quesito { background: var(--fundo); border: 1px solid var(--borda); border-radius: 12px; padding: 8px 10px; text-align: center; }
-.media-quesito span { display: block; font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.media-quesito span { display: block; font-size: 0.72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .media-quesito strong { font-size: 1.15rem; color: var(--verde); }
 .media-quesito .estrelas { display: block; font-size: 0.8rem; }
 .restaurante-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
@@ -156,3 +156,7 @@ textarea { resize: vertical; }
   .lista-controles .busca { flex: 1; }
   .ordenar select { flex: none; }
 }
+
+.completar-atendimento { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: 0.92rem; font-weight: 600; color: var(--verde); }
+.completar-atendimento .estrela-btn { min-width: 36px; min-height: 36px; font-size: 1.4rem; }
+@media (min-width: 640px) { .medias-quesitos { grid-template-columns: repeat(4, 1fr); } }

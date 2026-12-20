@@ -3,10 +3,14 @@ export const QUESITOS = [
   { id: "sabor", rotulo: "Sabor" },
   { id: "tamanho", rotulo: "Tamanho" },
   { id: "preco", rotulo: "Preço" },
+  { id: "atendimento", rotulo: "Atendimento" },
 ];
 
-export function mediaNotas(sabor, tamanho, preco) {
-  return (sabor + tamanho + preco) / 3;
+// Média das notas informadas (avaliações antigas podem não ter atendimento).
+export function mediaNotas(...notas) {
+  const validas = notas.filter((n) => Number.isFinite(n));
+  if (!validas.length) return NaN;
+  return validas.reduce((soma, n) => soma + n, 0) / validas.length;
 }
 
 export function formatarNota(valor) {
@@ -41,13 +45,15 @@ export function agregarRestaurantes(avaliacoes) {
   }
   const lista = [...mapa.values()].map((r) => {
     const n = r.avaliacoes.length;
-    const soma = (campo) => r.avaliacoes.reduce((s, a) => s + (Number(a[campo]) || 0), 0);
-    const medias = {
-      sabor: soma("sabor") / n,
-      tamanho: soma("tamanho") / n,
-      preco: soma("preco") / n,
+    // Média de cada quesito só entre as avaliações que têm aquele quesito
+    // (avaliações antigas, sem atendimento, não puxam a média para baixo).
+    const mediaQuesito = (campo) => {
+      const valores = r.avaliacoes.map((a) => a[campo]).filter((v) => Number.isFinite(v));
+      return valores.length ? valores.reduce((s, v) => s + v, 0) / valores.length : NaN;
     };
-    const mediaTotal = mediaNotas(medias.sabor, medias.tamanho, medias.preco);
+    const medias = {};
+    for (const q of QUESITOS) medias[q.id] = mediaQuesito(q.id);
+    const mediaTotal = mediaNotas(...QUESITOS.map((q) => medias[q.id]));
     const ultima = r.avaliacoes.reduce(
       (max, a) => Math.max(max, Date.parse(a.criadoEm || "") || 0),
       0
@@ -86,9 +92,11 @@ export function codificarDocumento(avaliacao) {
     sabor: { integerValue: String(avaliacao.sabor) },
     tamanho: { integerValue: String(avaliacao.tamanho) },
     preco: { integerValue: String(avaliacao.preco) },
-    media: { doubleValue: mediaNotas(avaliacao.sabor, avaliacao.tamanho, avaliacao.preco) },
+    media: { doubleValue: mediaNotas(avaliacao.sabor, avaliacao.tamanho, avaliacao.preco, avaliacao.atendimento) },
     comentario: { stringValue: avaliacao.comentario || "" },
   };
+  if (Number.isFinite(avaliacao.atendimento))
+    fields.atendimento = { integerValue: String(avaliacao.atendimento) };
   if (Number.isFinite(avaliacao.lat)) fields.lat = { doubleValue: avaliacao.lat };
   if (Number.isFinite(avaliacao.lng)) fields.lng = { doubleValue: avaliacao.lng };
   return { fields };
@@ -119,6 +127,7 @@ export function decodificarDocumento(doc) {
     sabor: valorCampo(f.sabor),
     tamanho: valorCampo(f.tamanho),
     preco: valorCampo(f.preco),
+    atendimento: valorCampo(f.atendimento),
     media: valorCampo(f.media),
     comentario: valorCampo(f.comentario) || "",
     criadoEm: doc.createTime || null,

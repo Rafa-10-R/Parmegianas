@@ -17,7 +17,7 @@ const temBanco = Boolean(config.firebaseProjectId);
 const $ = (id) => document.getElementById(id);
 const estado = {
   selecionado: null, // { placeId, nome, endereco, lat, lng }
-  notas: { sabor: 0, tamanho: 0, preco: 0 },
+  notas: { sabor: 0, tamanho: 0, preco: 0, atendimento: 0 },
   restaurantes: [],
   expandidos: new Set(),
 };
@@ -26,6 +26,7 @@ const AJUDAS = {
   sabor: "molho, queijo e ponto da carne",
   tamanho: "porção e se serve mais de uma pessoa",
   preco: "custo-benefício do prato",
+  atendimento: "atenção e rapidez da equipe",
 };
 
 // ---------- Aviso de configuração ----------
@@ -85,9 +86,9 @@ function atualizarEstrelas() {
     b.classList.toggle("acesa", acesa);
     b.setAttribute("aria-checked", String(Number(b.dataset.valor) === estado.notas[b.dataset.quesito]));
   });
-  const { sabor, tamanho, preco } = estado.notas;
-  if (sabor && tamanho && preco) {
-    const media = mediaNotas(sabor, tamanho, preco);
+  const { sabor, tamanho, preco, atendimento } = estado.notas;
+  if (sabor && tamanho && preco && atendimento) {
+    const media = mediaNotas(sabor, tamanho, preco, atendimento);
     $("media-previa").textContent = formatarNota(media);
     $("media-previa-estrelas").textContent = estrelasTexto(media);
   } else {
@@ -211,6 +212,25 @@ async function enviarAvaliacao(avaliacao) {
   return resp.json();
 }
 
+// Completa o atendimento de uma avaliação antiga (sem esse quesito).
+async function completarAtendimento(avaliacao, nota) {
+  const base = urlColecao();
+  const separador = base.includes("?") ? "&" : "?";
+  const url = base + "/" + encodeURIComponent(avaliacao.id) + separador +
+    "updateMask.fieldPaths=atendimento&updateMask.fieldPaths=media";
+  const media = mediaNotas(avaliacao.sabor, avaliacao.tamanho, avaliacao.preco, nota);
+  const resp = await fetch(url, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: {
+      atendimento: { integerValue: String(nota) },
+      media: { doubleValue: media },
+    } }),
+  });
+  if (!resp.ok) throw new Error("Não foi possível salvar o atendimento (" + resp.status + ").");
+  return resp.json();
+}
+
 // ---------- Lista de restaurantes avaliados ----------
 function linkMaps(r) {
   return "https://www.google.com/maps/search/?api=1&query=" +
@@ -296,15 +316,39 @@ function cartaoRestaurante(r) {
       );
       item.appendChild(topoA);
       const notas = elemento("p", "avaliacao-notas");
-      const media = a.media ?? mediaNotas(a.sabor, a.tamanho, a.preco);
+      const media = a.media ?? mediaNotas(a.sabor, a.tamanho, a.preco, a.atendimento);
       notas.append(
         elemento("span", "estrelas", estrelasTexto(media) + " "),
         document.createTextNode(
           "média " + formatarNota(media) +
-          " · Sabor " + a.sabor + " · Tamanho " + a.tamanho + " · Preço " + a.preco
+          " · Sabor " + a.sabor + " · Tamanho " + a.tamanho + " · Preço " + a.preco +
+          (Number.isFinite(a.atendimento) ? " · Atendimento " + a.atendimento : "")
         )
       );
       item.appendChild(notas);
+      if (!Number.isFinite(a.atendimento) && a.id) {
+        const completar = elemento("div", "completar-atendimento");
+        completar.appendChild(elemento("span", null, "Falta o atendimento desta avaliação:"));
+        const botoes = elemento("span", "estrelas-botoes");
+        for (let valor = 1; valor <= 5; valor++) {
+          const b = elemento("button", "estrela-btn", "★");
+          b.type = "button";
+          b.setAttribute("aria-label", valor + (valor === 1 ? " estrela" : " estrelas") + " em Atendimento");
+          b.addEventListener("click", async () => {
+            botoes.querySelectorAll("button").forEach((x) => { x.disabled = true; });
+            try {
+              await completarAtendimento(a, valor);
+              await carregarLista();
+            } catch (e) {
+              completar.appendChild(elemento("span", "erro-msg", e.message));
+              botoes.querySelectorAll("button").forEach((x) => { x.disabled = false; });
+            }
+          });
+          botoes.appendChild(b);
+        }
+        completar.appendChild(botoes);
+        item.appendChild(completar);
+      }
       if (a.comentario) item.appendChild(elemento("p", null, a.comentario));
       lista.appendChild(item);
     }
@@ -362,13 +406,13 @@ function mensagemForm(texto, tipo) {
 async function aoEnviar(evento) {
   evento.preventDefault();
   const avaliador = $("avaliador").value.trim();
-  const { sabor, tamanho, preco } = estado.notas;
+  const { sabor, tamanho, preco, atendimento } = estado.notas;
   if (!estado.selecionado)
     return mensagemForm("Busque e selecione o restaurante no Google Maps primeiro.", "erro-msg");
   if (!avaliador)
     return mensagemForm("Escreva seu nome para a avaliação aparecer identificada.", "erro-msg");
-  if (!sabor || !tamanho || !preco)
-    return mensagemForm("Dê nota nos três quesitos: sabor, tamanho e preço.", "erro-msg");
+  if (!sabor || !tamanho || !preco || !atendimento)
+    return mensagemForm("Dê nota nos quatro quesitos: sabor, tamanho, preço e atendimento.", "erro-msg");
   if (!temBanco)
     return mensagemForm("O banco de avaliações ainda não foi configurado (veja o aviso no topo).", "erro-msg");
 
@@ -383,11 +427,11 @@ async function aoEnviar(evento) {
       lat: estado.selecionado.lat,
       lng: estado.selecionado.lng,
       avaliador,
-      sabor, tamanho, preco,
+      sabor, tamanho, preco, atendimento,
       comentario: $("comentario").value.trim(),
     });
     localStorage.setItem("parmegiana-avaliador", avaliador);
-    estado.notas = { sabor: 0, tamanho: 0, preco: 0 };
+    estado.notas = { sabor: 0, tamanho: 0, preco: 0, atendimento: 0 };
     atualizarEstrelas();
     $("comentario").value = "";
     estado.expandidos.add(estado.selecionado.placeId);
@@ -406,7 +450,7 @@ async function aoEnviar(evento) {
 async function compartilhar() {
   const dados = {
     title: "The Best Parmegiana — Avaliação de parmegianas",
-    text: "Avalie parmegianas por sabor, tamanho e preço e veja as notas de todo mundo:",
+    text: "Avalie parmegianas por sabor, tamanho, preço e atendimento e veja as notas de todo mundo:",
     url: location.href,
   };
   try {

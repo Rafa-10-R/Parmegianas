@@ -1,15 +1,18 @@
 rules_version = '2';
 
-// Regras do banco de avaliações do Parmegiana.
+// Regras do banco de avaliações do The Best Parmegiana.
 // - Qualquer pessoa pode LER as avaliações (a lista é pública).
 // - Qualquer pessoa pode CRIAR uma avaliação válida (sem login).
-// - Ninguém pode editar ou apagar pelo app (só o dono, no console do Firebase).
+// - Uma avaliação antiga, sem atendimento, pode ser COMPLETADA uma única vez
+//   com a nota de atendimento (e a média recalculada); nada mais pode mudar.
+// - Ninguém pode apagar pelo app (só o dono, no console do Firebase).
 service cloud.firestore {
   match /databases/{database}/documents {
     match /avaliacoes/{avaliacao} {
       allow read: if true;
       allow create: if avaliacaoValida(request.resource.data);
-      allow update, delete: if false;
+      allow update: if completandoAtendimento(resource.data, request.resource.data);
+      allow delete: if false;
     }
     match /{document=**} {
       allow read, write: if false;
@@ -25,10 +28,22 @@ function textoValido(valor, maximo) {
   return valor is string && valor.size() <= maximo;
 }
 
+function mediaConfere(d) {
+  return d.media is number
+    && (
+      ('atendimento' in d
+        && d.media >= (d.sabor + d.tamanho + d.preco + d.atendimento) / 4.0 - 0.01
+        && d.media <= (d.sabor + d.tamanho + d.preco + d.atendimento) / 4.0 + 0.01)
+      || (!('atendimento' in d)
+        && d.media >= (d.sabor + d.tamanho + d.preco) / 3.0 - 0.01
+        && d.media <= (d.sabor + d.tamanho + d.preco) / 3.0 + 0.01)
+    );
+}
+
 function avaliacaoValida(d) {
   return d.keys().hasOnly([
       'placeId', 'restauranteNome', 'endereco', 'lat', 'lng',
-      'avaliador', 'sabor', 'tamanho', 'preco', 'media', 'comentario'
+      'avaliador', 'sabor', 'tamanho', 'preco', 'atendimento', 'media', 'comentario'
     ])
     && d.keys().hasAll([
       'placeId', 'restauranteNome', 'endereco',
@@ -39,10 +54,19 @@ function avaliacaoValida(d) {
     && textoValido(d.endereco, 400)
     && textoValido(d.avaliador, 60) && d.avaliador.size() > 0
     && notaValida(d.sabor) && notaValida(d.tamanho) && notaValida(d.preco)
-    && d.media is number
-    && d.media >= (d.sabor + d.tamanho + d.preco) / 3.0 - 0.01
-    && d.media <= (d.sabor + d.tamanho + d.preco) / 3.0 + 0.01
+    && (!('atendimento' in d) || notaValida(d.atendimento))
+    && mediaConfere(d)
     && textoValido(d.comentario, 1000)
     && (!('lat' in d) || (d.lat is number && d.lat >= -90 && d.lat <= 90))
     && (!('lng' in d) || (d.lng is number && d.lng >= -180 && d.lng <= 180));
+}
+
+// Só permite acrescentar o atendimento (e a média recalculada) a uma
+// avaliação que ainda não tem esse quesito. Todos os outros campos
+// precisam continuar exatamente iguais.
+function completandoAtendimento(antes, depois) {
+  return !('atendimento' in antes)
+    && depois.diff(antes).affectedKeys().hasOnly(['atendimento', 'media'])
+    && notaValida(depois.atendimento)
+    && mediaConfere(depois);
 }

@@ -1,7 +1,7 @@
 # The Best Parmegiana 🍝
 
 Webapp compartilhável para avaliar parmegianas: notas de 1 a 5 estrelas em
-**sabor**, **tamanho** e **preço**, nota média total, comentário livre e busca
+**sabor**, **tamanho**, **preço** e **atendimento**, nota média total, comentário livre e busca
 de restaurantes direto no **Google Maps**. A lista mostra somente os
 restaurantes avaliados, com as avaliações de todas as pessoas visíveis para
 quem abrir o link.
