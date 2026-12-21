@@ -190,3 +190,5 @@ textarea { resize: vertical; }
 .avaliacao-foto { display: block; width: 100%; max-width: 420px; border-radius: 12px; margin-top: 8px; }
 .avaliacao-valor { font-weight: 700; color: var(--verde); }
 input[type="file"] { width: 100%; padding: 10px 0; }
+
+.foto-previa[hidden] { display: none; }

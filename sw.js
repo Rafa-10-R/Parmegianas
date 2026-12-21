@@ -1,7 +1,7 @@
 // Service worker do Parmegiana.
 // Rede primeiro: sempre busca a versão mais nova do site e usa o cache
 // só quando estiver offline. Assim correções chegam sem limpar dados.
-const CACHE_NAME = "parmegiana-v14";
+const CACHE_NAME = "parmegiana-v15";
 const ARQUIVOS = ["./", "index.html", "style.css", "app.js", "logic.js", "config.js", "manifest.json", "icon.svg"];
 
 self.addEventListener("install", (evento) => {
