@@ -8,6 +8,8 @@ import {
   normalizarTexto,
   codificarDocumento,
   decodificarDocumento,
+  bairroCidade,
+  formatarValor,
 } from "./logic.js";
 
 const config = window.PARMEGIANA_CONFIG || {};
@@ -26,6 +28,7 @@ const estado = {
   editando: null, // avaliação própria em edição
   modoLogin: "entrar", // ou "criar"
   buscaMontada: false,
+  foto: null, // data URL da foto escolhida (reduzida no aparelho)
 };
 
 const AJUDAS = {
@@ -110,12 +113,63 @@ function selecionarRestaurante(restaurante) {
   $("selecionado-endereco").textContent = restaurante.endereco || "";
   $("restaurante-selecionado").hidden = false;
   $("msg-busca").textContent = "";
+  // Aviso de duplicidade: já está na lista?
+  const aviso = $("aviso-duplicidade");
+  const existente = estado.restaurantes.find((r) => r.placeId === restaurante.placeId);
+  const minha = existente?.avaliacoes.find(
+    (a) => a.uid && estado.usuario && a.uid === estado.usuario.uid);
+  if (existente && minha && (!estado.editando || estado.editando.id !== minha.id)) {
+    aviso.textContent = "Você já avaliou este restaurante — o formulário abaixo edita a sua avaliação, sem duplicar.";
+    aviso.hidden = false;
+    iniciarEdicao(existente, minha);
+    return;
+  }
+  if (existente && !estado.editando) {
+    aviso.textContent = "Este restaurante já está na lista, com " + existente.totalAvaliacoes +
+      (existente.totalAvaliacoes === 1 ? " avaliação" : " avaliações") +
+      " (média " + formatarNota(existente.mediaTotal) + "). Sua nota entra junto, sem duplicar o restaurante.";
+    aviso.hidden = false;
+  } else {
+    aviso.hidden = true;
+  }
   $("form-avaliacao").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function limparSelecao() {
   estado.selecionado = null;
   $("restaurante-selecionado").hidden = true;
+  $("aviso-duplicidade").hidden = true;
+}
+
+// ---------- Foto (reduzida no aparelho, guardada na avaliação) ----------
+function definirFoto(dataUrl) {
+  estado.foto = dataUrl || null;
+  $("foto-previa").hidden = !estado.foto;
+  if (estado.foto) $("foto-img").src = estado.foto;
+  if (!estado.foto) $("foto").value = "";
+}
+
+async function aoEscolherFoto(evento) {
+  const arquivo = evento.target.files?.[0];
+  if (!arquivo) return;
+  try {
+    const bitmap = await createImageBitmap(arquivo);
+    const escala = Math.min(1, 800 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * escala);
+    canvas.height = Math.round(bitmap.height * escala);
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    definirFoto(canvas.toDataURL("image/jpeg", 0.72));
+  } catch (e) {
+    mensagemForm("Não consegui ler essa foto. Tente outra imagem.", "erro-msg");
+  }
+}
+
+function lerValorPago() {
+  const bruto = $("valor-pago").value.trim().replace(/[^\d.,]/g, "");
+  if (!bruto) return null;
+  const numero = Number(bruto.replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."));
+  return Number.isFinite(numero) && numero > 0 && numero <= 100000 ? Math.round(numero * 100) / 100 : NaN;
 }
 
 // ---------- Busca no Google Maps (Places API) ----------
@@ -445,8 +499,8 @@ async function patchAvaliacao(id, campos, fields) {
 }
 
 // Edita a própria avaliação (quesitos + comentário; placeId e uid não mudam).
-async function editarAvaliacao(avaliacao, notas, comentario) {
-  const campos = ["sabor", "tamanho", "preco", "atendimento", "media", "comentario"];
+async function editarAvaliacao(avaliacao, notas, comentario, valorPago, foto) {
+  const campos = ["sabor", "tamanho", "preco", "atendimento", "media", "comentario", "valorPago", "foto"];
   const fields = {
     sabor: { integerValue: String(notas.sabor) },
     tamanho: { integerValue: String(notas.tamanho) },
@@ -455,6 +509,9 @@ async function editarAvaliacao(avaliacao, notas, comentario) {
     media: { doubleValue: mediaNotas(notas.sabor, notas.tamanho, notas.preco, notas.atendimento) },
     comentario: { stringValue: comentario || "" },
   };
+  // Campo na máscara sem valor no corpo = apaga o campo (valor/foto removidos).
+  if (Number.isFinite(valorPago)) fields.valorPago = { doubleValue: valorPago };
+  if (foto) fields.foto = { stringValue: foto };
   return patchAvaliacao(avaliacao.id, campos, fields);
 }
 
@@ -501,8 +558,12 @@ function cartaoRestaurante(r) {
   link.rel = "noopener";
   end.appendChild(link);
   cab.appendChild(end);
+  const valores = r.avaliacoes.map((a) => a.valorPago).filter((v) => Number.isFinite(v));
   cab.appendChild(elemento("p", "endereco",
-    r.totalAvaliacoes + (r.totalAvaliacoes === 1 ? " avaliação" : " avaliações")));
+    r.totalAvaliacoes + (r.totalAvaliacoes === 1 ? " avaliação" : " avaliações") +
+    (valores.length
+      ? " · preço médio " + formatarValor(valores.reduce((s, v) => s + v, 0) / valores.length)
+      : "")));
   topo.append(nota, cab);
   cartao.appendChild(topo);
 
@@ -613,6 +674,15 @@ function cartaoRestaurante(r) {
         reivindicar.appendChild(btnReivindicar);
         item.appendChild(reivindicar);
       }
+      if (Number.isFinite(a.valorPago))
+        item.appendChild(elemento("p", "avaliacao-valor", "Custou " + formatarValor(a.valorPago)));
+      if (a.foto) {
+        const img = elemento("img", "avaliacao-foto");
+        img.src = a.foto;
+        img.alt = "Foto da parmegiana avaliada por " + (a.avaliador || "alguém");
+        img.loading = "lazy";
+        item.appendChild(img);
+      }
       if (a.comentario) item.appendChild(elemento("p", null, a.comentario));
       lista.appendChild(item);
     }
@@ -621,12 +691,33 @@ function cartaoRestaurante(r) {
   return cartao;
 }
 
+function atualizarFiltroLocal() {
+  const select = $("filtro-local");
+  const atual = select.value;
+  const locais = new Set();
+  for (const r of estado.restaurantes) {
+    const { bairro, cidade } = bairroCidade(r.endereco);
+    if (bairro) locais.add(bairro);
+    if (cidade) locais.add(cidade);
+  }
+  const opcoes = [...locais].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  select.replaceChildren(new Option("Todos", ""), ...opcoes.map((l) => new Option(l, l)));
+  if (opcoes.includes(atual)) select.value = atual;
+}
+
 function renderizarLista() {
   const filtro = normalizarTexto($("filtro").value);
+  const local = $("filtro-local").value;
   let lista = estado.restaurantes;
   if (filtro) {
     lista = lista.filter((r) =>
       normalizarTexto(r.nome + " " + r.endereco).includes(filtro));
+  }
+  if (local) {
+    lista = lista.filter((r) => {
+      const { bairro, cidade } = bairroCidade(r.endereco);
+      return bairro === local || cidade === local;
+    });
   }
   lista = ordenarRestaurantes(lista, $("ordenacao").value);
   const wrap = $("lista");
@@ -652,6 +743,7 @@ async function carregarLista() {
   try {
     const avaliacoes = await buscarAvaliacoes();
     estado.restaurantes = agregarRestaurantes(avaliacoes);
+    atualizarFiltroLocal();
     renderizarLista();
   } catch (e) {
     erro.hidden = false;
@@ -681,6 +773,9 @@ function iniciarEdicao(restaurante, avaliacao) {
   };
   atualizarEstrelas();
   $("comentario").value = avaliacao.comentario || "";
+  $("valor-pago").value = Number.isFinite(avaliacao.valorPago)
+    ? avaliacao.valorPago.toFixed(2).replace(".", ",") : "";
+  definirFoto(avaliacao.foto || null);
   $("titulo-avaliar").textContent = "Editar minha avaliação";
   $("btn-enviar").textContent = "Salvar alterações";
   $("acoes-edicao").hidden = false;
@@ -692,6 +787,8 @@ function cancelarEdicao() {
   estado.notas = { sabor: 0, tamanho: 0, preco: 0, atendimento: 0 };
   atualizarEstrelas();
   $("comentario").value = "";
+  $("valor-pago").value = "";
+  definirFoto(null);
   $("titulo-avaliar").textContent = "Avaliar uma parmegiana";
   $("btn-enviar").textContent = "Enviar avaliação";
   $("acoes-edicao").hidden = true;
@@ -709,6 +806,9 @@ async function aoEnviar(evento) {
     return mensagemForm("Dê nota nos quatro quesitos: sabor, tamanho, preço e atendimento.", "erro-msg");
   if (!temBanco)
     return mensagemForm("O banco de avaliações ainda não foi configurado (veja o aviso no topo).", "erro-msg");
+  const valorPago = lerValorPago();
+  if (Number.isNaN(valorPago))
+    return mensagemForm("Confira o valor em reais, por exemplo 89,90 — ou deixe em branco.", "erro-msg");
 
   const btn = $("btn-enviar");
   const editando = estado.editando;
@@ -716,7 +816,7 @@ async function aoEnviar(evento) {
   btn.textContent = editando ? "Salvando…" : "Enviando…";
   try {
     if (editando) {
-      await editarAvaliacao(editando, estado.notas, $("comentario").value.trim());
+      await editarAvaliacao(editando, estado.notas, $("comentario").value.trim(), valorPago, estado.foto);
       estado.expandidos.add(estado.selecionado.placeId);
       cancelarEdicao();
       mensagemForm("Avaliação atualizada! 🍝", "ok");
@@ -734,11 +834,15 @@ async function aoEnviar(evento) {
       uid: estado.usuario.uid,
       sabor, tamanho, preco, atendimento,
       comentario: $("comentario").value.trim(),
+      valorPago,
+      foto: estado.foto,
     });
     localStorage.setItem("parmegiana-avaliador", avaliador);
     estado.notas = { sabor: 0, tamanho: 0, preco: 0, atendimento: 0 };
     atualizarEstrelas();
     $("comentario").value = "";
+    $("valor-pago").value = "";
+    definirFoto(null);
     estado.expandidos.add(estado.selecionado.placeId);
     mensagemForm("Avaliação enviada! Ela já está visível para os amigos na lista abaixo. 🍝", "ok");
     await carregarLista();
@@ -795,4 +899,7 @@ $("btn-apagar-avaliacao").addEventListener("click", async () => {
   }
 });
 $("filtro").addEventListener("input", renderizarLista);
+$("filtro-local").addEventListener("change", renderizarLista);
+$("foto").addEventListener("change", aoEscolherFoto);
+$("btn-remover-foto").addEventListener("click", () => definirFoto(null));
 $("ordenacao").addEventListener("change", renderizarLista);

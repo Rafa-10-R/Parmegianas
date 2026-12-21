@@ -50,7 +50,7 @@ function avaliacaoValida(d) {
   return d.keys().hasOnly([
       'placeId', 'restauranteNome', 'endereco', 'lat', 'lng',
       'avaliador', 'uid', 'sabor', 'tamanho', 'preco', 'atendimento',
-      'media', 'comentario'
+      'media', 'comentario', 'valorPago', 'foto'
     ])
     && d.keys().hasAll([
       'placeId', 'restauranteNome', 'endereco',
@@ -66,6 +66,9 @@ function avaliacaoValida(d) {
     && notaValida(d.atendimento)
     && mediaConfere(d)
     && textoValido(d.comentario, 1000)
+    && (!('valorPago' in d) || (d.valorPago is number && d.valorPago > 0 && d.valorPago <= 100000))
+    && (!('foto' in d) || (d.foto is string && d.foto.size() <= 700000
+        && d.foto.matches('data:image/jpeg;base64,.*')))
     && (!('lat' in d) || (d.lat is number && d.lat >= -90 && d.lat <= 90))
     && (!('lng' in d) || (d.lng is number && d.lng >= -180 && d.lng <= 180));
 }

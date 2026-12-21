@@ -71,6 +71,7 @@
       <div>
         <strong id="selecionado-nome"></strong>
         <p id="selecionado-endereco" class="legenda"></p>
+        <p id="aviso-duplicidade" class="aviso-duplicidade" hidden></p>
       </div>
     </div>
 
@@ -83,6 +84,16 @@
         <span>Sua nota média</span>
         <strong id="media-previa">—</strong>
         <span id="media-previa-estrelas" class="estrelas" aria-hidden="true"></span>
+      </div>
+
+      <label class="rotulo" for="valor-pago">Quanto custou a parmegiana? (opcional)</label>
+      <input id="valor-pago" type="text" inputmode="decimal" placeholder="Ex.: 89,90">
+
+      <label class="rotulo" for="foto">Foto da parmegiana (opcional)</label>
+      <input id="foto" type="file" accept="image/*">
+      <div id="foto-previa" class="foto-previa" hidden>
+        <img id="foto-img" alt="Foto da parmegiana escolhida">
+        <button id="btn-remover-foto" type="button" class="btn-secundario">Remover foto</button>
       </div>
 
       <label class="rotulo" for="comentario">Comentário (livre)</label>
@@ -108,7 +119,11 @@
       <label class="busca">
         <span class="sr-only">Filtrar restaurantes avaliados</span>
         <svg class="lupa" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
-        <input id="filtro" type="search" placeholder="Filtrar por nome ou bairro" autocomplete="off">
+        <input id="filtro" type="search" placeholder="Filtrar por nome, bairro ou cidade" autocomplete="off">
+      </label>
+      <label class="ordenar">
+        <span>Bairro / cidade</span>
+        <select id="filtro-local"><option value="">Todos</option></select>
       </label>
       <label class="ordenar">
         <span>Ordenar por</span>

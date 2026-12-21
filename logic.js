@@ -98,6 +98,8 @@ export function codificarDocumento(avaliacao) {
   if (avaliacao.uid) fields.uid = { stringValue: avaliacao.uid };
   if (Number.isFinite(avaliacao.atendimento))
     fields.atendimento = { integerValue: String(avaliacao.atendimento) };
+  if (Number.isFinite(avaliacao.valorPago)) fields.valorPago = { doubleValue: avaliacao.valorPago };
+  if (avaliacao.foto) fields.foto = { stringValue: avaliacao.foto };
   if (Number.isFinite(avaliacao.lat)) fields.lat = { doubleValue: avaliacao.lat };
   if (Number.isFinite(avaliacao.lng)) fields.lng = { doubleValue: avaliacao.lng };
   return { fields };
@@ -132,6 +134,30 @@ export function decodificarDocumento(doc) {
     atendimento: valorCampo(f.atendimento),
     media: valorCampo(f.media),
     comentario: valorCampo(f.comentario) || "",
+    valorPago: valorCampo(f.valorPago),
+    foto: valorCampo(f.foto) || null,
     criadoEm: doc.createTime || null,
   };
+}
+
+// Extrai bairro e cidade do endereço formatado do Google
+// ("Rua X, 147 - Vila Olímpia, São Paulo - SP, 04551-000").
+export function bairroCidade(endereco) {
+  const partes = (endereco || "").split(",").map((p) => p.trim()).filter(Boolean);
+  let bairro = "", cidade = "";
+  for (const parte of partes) {
+    const m = parte.match(/^(.+?)\s+-\s+([A-Z]{2})$/);
+    if (m && !cidade) cidade = m[1].trim();
+  }
+  if (partes.length >= 2) {
+    const segunda = partes[1];
+    const idx = segunda.lastIndexOf(" - ");
+    if (idx > 0 && !/^[A-Z]{2}$/.test(segunda.slice(idx + 3).trim())) bairro = segunda.slice(idx + 3).trim();
+  }
+  return { bairro, cidade };
+}
+
+export function formatarValor(valor) {
+  if (!Number.isFinite(valor)) return "";
+  return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
